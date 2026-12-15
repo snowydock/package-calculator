@@ -118,6 +118,17 @@ body:not(.mnrl) .m-only { display: none; }
 body.mnrl .controls > .ctrl-row:not(.m-only), body.mnrl #effdate, body.mnrl #discipline,
 body.mnrl .card:not(.m-only), body.mnrl #prepared, body.mnrl #qpay, body.mnrl #copy-btn { display: none; }
 #m-copy-btn { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
+#s-copy-btn { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
+body:not(.single) .s-only { display: none; }
+body.single .controls > .ctrl-row:not(.s-only), body.single #effdate, body.single #discipline,
+body.single .card:not(.s-only), body.single #prepared, body.single #qpay, body.single #copy-btn { display: none; }
+.s-row .cell { padding: 6px 26px; text-align: center; }
+.s-row:first-child .cell { padding-top: 20px; }
+.s-row:last-child .cell { padding-bottom: 20px; }
+#s-rows { border-bottom: 1px solid #2C2C2A; }
+.s-item { font-size: 14px; }
+.s-item.strong { font-weight: 700; }
+.s-item a { color: #2C2C2A; }
 .m-inc { font-size: 14px; margin-top: 7px; }
 .m-inc a { color: #2C2C2A; }
 </style>
@@ -129,8 +140,9 @@ body.mnrl .card:not(.m-only), body.mnrl #prepared, body.mnrl #qpay, body.mnrl #c
   <div class="controls">
     <h2>Working view · your inputs</h2>
     <div class="tabs" role="tablist" aria-label="Product">
-      <button class="tab-btn" id="tab-us1" type="button" role="tab" aria-selected="true">US1</button>
-      <button class="tab-btn" id="tab-mnrl" type="button" role="tab" aria-selected="false">MNR Lite</button>
+      <button class="tab-btn" id="tab-us1" type="button" role="tab" aria-selected="true">US1 Pack</button>
+      <button class="tab-btn" id="tab-single" type="button" role="tab" aria-selected="false">US1 vs MNR</button>
+      <button class="tab-btn" id="tab-mnrl" type="button" role="tab" aria-selected="false">MNR Pack</button>
     </div>
     <div class="ctrl-row m-only">
       <div class="field">
@@ -158,6 +170,28 @@ body.mnrl .card:not(.m-only), body.mnrl #prepared, body.mnrl #qpay, body.mnrl #c
       </div>
     </div>
     <div class="eff-date m-only" id="m-effdate"></div>
+    <div class="ctrl-row s-only">
+      <div class="field">
+        <label for="s-words">Word count</label>
+        <input id="s-words" type="number" min="1" step="1" value="400">
+      </div>
+      <div class="field">
+        <label for="s-photos">Photos / videos (0 to 3)</label>
+        <input id="s-photos" type="number" min="0" max="3" step="1" value="0">
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="s-logo" type="checkbox">
+        <label for="s-logo">Wants a logo</label>
+      </div>
+      <div class="field">
+        <label for="s-price">MNR price</label>
+        <input id="s-price" type="number" min="1" step="5" value="2700">
+      </div>
+      <div class="field">
+        <label for="s-client">Client name</label>
+        <input id="s-client" type="text" value="" placeholder="Prepared for..." style="min-width:170px">
+      </div>
+    </div>
     <div class="ctrl-row">
       <div class="field">
         <label for="pack">Pack size</label>
@@ -200,6 +234,7 @@ body.mnrl .card:not(.m-only), body.mnrl #prepared, body.mnrl #qpay, body.mnrl #c
 
   <div class="discipline" id="discipline"></div>
   <div class="discipline m-only" id="m-discipline"></div>
+  <div class="discipline s-only" id="s-discipline"></div>
 
   <!-- ============ THE CARD ============ -->
   <div class="card">
@@ -222,6 +257,22 @@ body.mnrl .card:not(.m-only), body.mnrl #prepared, body.mnrl #qpay, body.mnrl #c
   </div>
   <div class="prepared" id="prepared"></div>
   <div class="qpay-note" id="qpay"></div>
+
+  <!-- ============ THE CARD: ONE US1 vs ONE MNR ============ -->
+  <div class="card s-only">
+    <div class="grid band-head">
+      <div class="cell"><span class="col-title"><b>Option A:</b> US1 National Release</span></div>
+      <div class="cell"><span class="col-title"><b>Option B:</b> Multichannel News Release</span></div>
+    </div>
+    <div class="grid band-what" id="s-what"></div>
+    <div id="s-rows"></div>
+    <div class="grid band-total" id="s-tot"></div>
+  </div>
+  <div class="prepared s-only" id="s-prepared"></div>
+  <div class="qpay-note s-only" id="s-note"></div>
+
+  <button class="toggle-btn s-only" id="s-copy-btn" aria-label="Copy US1 vs MNR chart for email" title=""
+          style="position:fixed;bottom:18px;right:18px;margin:0;"></button>
 
   <!-- ============ THE CARD: MNR LITE ============ -->
   <div class="card m-only">
@@ -670,30 +721,114 @@ render();
       `</table>` + foot(MNRL.note) + (m.qpay ? foot(QPAY_TEXT) : "");
   }
 
-  async function copyM() {
-    const btn = $("m-copy-btn");
+  async function copyChart(btn, html) {
     try {
       await navigator.clipboard.write([new ClipboardItem({
-        "text/html": new Blob([buildEmailM()], { type: "text/html" }),
+        "text/html": new Blob([html], { type: "text/html" }),
         "text/plain": new Blob(["Pricing chart (open in an HTML-capable email client)."], { type: "text/plain" }),
       })]);
       flash(btn, "#3a7d44");
     } catch (e) { flash(btn, "#b0402f"); }
   }
 
-  function showTab(mnrl) {
-    document.body.classList.toggle("mnrl", mnrl);
-    $("tab-us1").setAttribute("aria-selected", String(!mnrl));
-    $("tab-mnrl").setAttribute("aria-selected", String(mnrl));
+  /* ---------- US1 vs MNR: one release against one release, no packs ---------- */
+  function modelS() {
+    const int = (id, dflt) => { const n = parseInt($(id).value, 10); return Number.isFinite(n) ? n : dflt; };
+    const words = Math.max(1, int("s-words", 400));
+    const typed = Math.max(0, int("s-photos", 0)), photos = Math.min(MNRL.assets, typed);
+    const logo = $("s-logo").checked ? RATE.logo : 0;
+    const price = Math.max(1, int("s-price", MNRL.base));
+    const blocks = wordBlocks(words), over = blocks * RATE.wordBlock, mm = paygMM(photos);
+    const us1 = RATE.annualFee + RATE.us1Base + over + mm + logo;
+    const mnr = RATE.annualFee + price;
+    const diff = mnr - us1;
+
+    // word count where the MNR becomes cheaper, holding photos and logo
+    const room = price - RATE.us1Base - mm - logo;
+    const flip = room < 0 ? 0 : 400 + Math.floor(room / RATE.wordBlock) * 100 + 1;
+
+    const pv = n => `${n} Photo${n > 1 ? "s" : ""} or Video${n > 1 ? "s" : ""}`;
+    const link = `<a href="${MNRL.exampleUrl}" target="_blank" rel="noopener" style="color:#2C2C2A;">Custom Branded Landing Page</a>`;
+    // each row: [A text, A fine print, B text, B fine print, bold?]; blank A cells stay blank
+    const rows = [
+      [`US1 National Release: ${money(RATE.us1Base)}`, "first 400 words", `Multichannel News Release: ${money(price)}`, "US1 National distribution included", true],
+      [blocks ? `Word Overage: ${money(over)}` : "", blocks ? `${blocks} additional 100-word block${blocks > 1 ? "s" : ""}` : "", "Unlimited Words Included", ""],
+      [photos ? `${pv(photos)}: ${money(mm)}` : "", photos > 1 ? `${money(RATE.mmFirst)} first, ${money(RATE.mmAddl)} each additional` : "",
+       photos ? `${pv(photos)} Included` : `Up to ${MNRL.assets} Photos or Videos Included`, ""],
+      [logo ? `Company Logo: ${money(logo)}` : "", logo ? "reusable for 12 months" : "", "Logo Included", ""],
+      ["", "", link, "", true],
+      ["", "", `${num(MNRL.views)} Guaranteed Page Views`, "", true],
+    ];
+    const adds = `a custom branded page and ${num(MNRL.views)} guaranteed views`;
+    const bottom = diff > 0 ? `${money(diff)} more adds ${adds}`
+                 : diff < 0 ? `You save ${money(-diff)} and add ${adds}`
+                 : `Same price, and it adds ${adds}`;
+    return { words, typed, photos, price, us1, mnr, diff, flip, rows, bottom };
   }
-  $("tab-us1").addEventListener("click", () => showTab(false));
-  $("tab-mnrl").addEventListener("click", () => showTab(true));
+  const PLAN_SUB = "Access to use PR Newswire's services for 12 months";
+
+  function renderS() {
+    const m = modelS();
+    const plan = `<div class="cell"><div class="plan-name">Standard Plan: ${money(RATE.annualFee)}</div><div class="what-sub">${PLAN_SUB}</div></div>`;
+    $("s-what").innerHTML = plan + plan;
+    const cell = (t, fine, bold) => `<div class="cell">` + (t ? `<div class="s-item${bold ? " strong" : ""}">${t}</div>` : ``) +
+      (fine ? `<div class="rel-fine">${fine}</div>` : ``) + `</div>`;
+    $("s-rows").innerHTML = m.rows.map(([a, af, b, bf, bold]) => `<div class="grid s-row">${cell(a, af, bold)}${cell(b, bf, bold)}</div>`).join("");
+    $("s-tot").innerHTML = `<div class="cell"><div class="tot-main">Total = ${money(m.us1)}</div></div>` +
+      `<div class="cell"><div class="tot-main">Total = ${money(m.mnr)}</div><div class="tot-save">${m.bottom}</div></div>`;
+    const client = $("s-client").value.trim();
+    $("s-prepared").textContent = client ? `Prepared for ${client}` : "";
+    $("s-note").textContent = MNRL.note;
+    $("s-discipline").innerHTML =
+      `<span><b>US1</b> ${money(m.us1)} · <b>MNR Lite</b> ${money(m.mnr)} · ${m.diff > 0 ? `${money(m.diff)} more` : m.diff < 0 ? `${money(-m.diff)} cheaper` : "same price"}</span>` +
+      `<span>${m.flip ? `MNR is cheaper from ${num(m.flip)} words` : "MNR is cheaper at any length"} with these photos and logo</span>` +
+      (m.typed > MNRL.assets ? `<span class="chk-bad">MNR Lite takes up to ${MNRL.assets} photos. More needs a Basic MNR. Chart shows ${MNRL.assets}.</span>` : ``);
+  }
+
+  function buildEmailS() {
+    const m = modelS();
+    const bdr = "1px solid #2C2C2A;", ink = "color:#2C2C2A;", grey = "color:#5F5E5A;", ital = "font-style:italic;";
+    const div = (style, t) => `<div style="${style}">${t}</div>`;
+    const row = (a, b, pad, line) => {
+      const base = `padding:${pad};vertical-align:top;text-align:center;${line ? `border-bottom:${bdr}` : ""}`;
+      return `<tr><td style="${base}border-right:${bdr}">${a || "&nbsp;"}</td><td style="${base}">${b || "&nbsp;"}</td></tr>`;
+    };
+    const item = (t, fine, bold) => (t ? div(`font-size:14px;${bold ? "font-weight:bold;" : ""}${ink}`, t) : "") +
+      (fine ? div(`font-size:12px;${grey}${ital}margin-top:2px;`, fine) : "");
+    const plan = div(`font-size:15px;font-weight:bold;text-decoration:underline;${ink}`, `Standard Plan: ${money(RATE.annualFee)}`) +
+      div(`font-size:13px;${grey}margin-top:4px;`, PLAN_SUB);
+    const total = n => div(`font-size:18px;font-weight:bold;${ink}`, `Total = ${money(n)}`);
+    const last = m.rows.length - 1;
+    return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:${bdr}width:100%;max-width:720px;` +
+      `font-family:Arial,Helvetica,sans-serif;table-layout:fixed;"><colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>` +
+      row(div(`font-size:15px;${ink}`, "<b>Option A:</b> US1 National Release"), div(`font-size:15px;${ink}`, "<b>Option B:</b> Multichannel News Release"), "16px 22px", true) +
+      row(plan, plan, "16px 22px", true) +
+      m.rows.map(([a, af, b, bf, bold], i) => row(item(a, af, bold), item(b, bf, bold), `${i ? 5 : 16}px 22px ${i === last ? 16 : 5}px`, i === last)).join("") +
+      row(total(m.us1), total(m.mnr) + div(`font-size:14px;${grey}margin-top:6px;`, m.bottom), "16px 22px", false) +
+      `</table>` + div(`font-size:11px;${grey}${ital}text-align:center;margin-top:10px;max-width:720px;font-family:Arial,Helvetica,sans-serif;`, MNRL.note);
+  }
+
+  const TABS = { us1: "", single: "single", mnrl: "mnrl" };   // tab id suffix -> body class
+  function showTab(name) {
+    Object.entries(TABS).forEach(([id, cls]) => {
+      if (cls) document.body.classList.toggle(cls, id === name);
+      $("tab-" + id).setAttribute("aria-selected", String(id === name));
+    });
+  }
+  Object.keys(TABS).forEach(id => $("tab-" + id).addEventListener("click", () => showTab(id)));
+  ["s-words", "s-photos", "s-price"].forEach(id => $(id).addEventListener("input", renderS));
+  $("s-logo").addEventListener("change", renderS);
   ["m-pack", "m-list", "m-social"].forEach(id => $(id).addEventListener("change", renderM));
   // client name carries across tabs
-  $("m-client").addEventListener("input", () => { $("client").value = $("m-client").value; render(); renderM(); });
-  $("client").addEventListener("input", () => { $("m-client").value = $("client").value; renderM(); });
-  $("m-copy-btn").addEventListener("click", copyM);
+  const CLIENT_IDS = ["client", "m-client", "s-client"];
+  CLIENT_IDS.forEach(id => $(id).addEventListener("input", () => {
+    CLIENT_IDS.forEach(o => { if (o !== id) $(o).value = $(id).value; });
+    render(); renderM(); renderS();
+  }));
+  $("m-copy-btn").addEventListener("click", () => copyChart($("m-copy-btn"), buildEmailM()));
+  $("s-copy-btn").addEventListener("click", () => copyChart($("s-copy-btn"), buildEmailS()));
   renderM();
+  renderS();
 })();
 </script>
 </body>
