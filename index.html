@@ -570,7 +570,7 @@ render();
     list:        100,    // influencer list per release (MNR Lite rate)
     social:      135,    // SocialBoost per release, pay as you go (free on every release in a pack)
     exampleUrl:  "https://www.multivu.com/news",
-    note:        "MNR Lite has up to a 48-hour turnaround.",
+    note:        "Multichannel News Releases have up to a 48-hour turnaround.",
   };
   // DERIVED. Assumes the Advanced Plan cost is offset. Overwrite to reprice.
   const MNRL_LADDER = { 3: 7505, 4: 10015, 5: 12500, 6: 15005, 10: 25005, 12: 30035 };
@@ -605,7 +605,7 @@ render();
     const free = `Includes FREE SocialBoost on Every Release` + (socialOn ? `` : ` (savings of ${money(freeSocial)})`);
 
     return { X, fee, free, incA, incB, one, alc, packValue, pkg, save: alc - pkg,
-             headA: `MNR Lite: ${money(MNRL.base)}`, headB: `${X} MNR Lite Releases`,
+             headA: `Multichannel News Release: ${money(MNRL.base)}`, headB: `${X} Multichannel News Releases`,
              fine: "US1 National distribution, unlimited words",
              anchor: `${money(alc)} for the same ${X} releases a la carte`,
              qpay: pkg > QPAY_THRESHOLD };
