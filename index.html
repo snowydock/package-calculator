@@ -565,16 +565,15 @@ render();
 (() => {
   const MNRL = {
     base:        2700,   // one MNR Lite ($3,025 single total less $325 Standard Plan)
-    views:       5000,   // guaranteed paid views per release
-    assets:      3,      // multimedia assets per release
+    views:       5000,   // guaranteed page views per release
+    assets:      3,      // optional photos/videos per release (logo does not count)
     list:        100,    // influencer list per release (MNR Lite rate)
-    social:      135,    // SocialBoost per release, pay as you go
-    socialInPkg: 5,      // Advanced Plan includes SocialBoost on up to 5 releases
+    social:      135,    // SocialBoost per release
     exampleUrl:  "https://www.multivu.com/news",
     note:        "MNR Lite has up to a 48-hour turnaround.",
   };
-  // DERIVED, not quoted: $995 rule, 40% ceiling, low end of the volume curve.
-  const MNRL_LADDER = { 3: 6995, 4: 8995, 5: 10795, 6: 12095, 10: 18895, 12: 21035 };
+  // DERIVED, not quoted. Confirm before quoting; overwrite with real totals.
+  const MNRL_LADDER = { 3: 7505, 4: 10015, 5: 12500, 6: 15005, 10: 25005, 12: 30035 };
 
   const num = n => n.toLocaleString("en-US");
   const ADV = ["Logo 1 Year Unlimited Use", "SEO Webinars", "News Release Widget",
@@ -586,20 +585,19 @@ render();
     const X = parseInt($("m-pack").value, 10);
     const listOn = $("m-list").checked, socialOn = $("m-social").checked;
     const fee = RATE.annualFee;
-    const socialQty = socialOn ? Math.min(X, MNRL.socialInPkg) : 0;
-    const listPer = listOn ? MNRL.list : 0;
-    const alcValue = X * (MNRL.base + listPer) + socialQty * MNRL.social;
-    const one = MNRL.base + listPer + (socialOn ? MNRL.social : 0) + fee;
+    const addPer = (listOn ? MNRL.list : 0) + (socialOn ? MNRL.social : 0);   // same rate in and out of a pack
+    const alcValue = X * (MNRL.base + addPer);
+    const one = MNRL.base + addPer + fee;
     const alc = alcValue + fee;
-    const pkg = MNRL_LADDER[X] + X * listPer;
+    const pkg = MNRL_LADDER[X] + X * addPer;
     const landing = t => `<a href="${MNRL.exampleUrl}" target="_blank" rel="noopener" style="color:#2C2C2A;">${t}</a>`;
 
-    const incA = [landing("Branded Landing Page"), `${num(MNRL.views)} Guaranteed Paid Views`,
-                  `Up to ${MNRL.assets} Multimedia Assets (Photos or Videos)`, "Logo Included"];
-    const incB = [landing(`${X} Branded Landing Pages`), `${num(X * MNRL.views)} Guaranteed Paid Views (${num(MNRL.views)} each)`,
-                  `Up to ${X * MNRL.assets} Multimedia Assets (${MNRL.assets} each)`, "Logo Included on Every Release"];
+    const incA = [landing("Custom Branded Landing Page"), `${num(MNRL.views)} Guaranteed Page Views`,
+                  `Up to ${MNRL.assets} Photos or Videos (optional)`, "Logo Included"];
+    const incB = [landing(`${X} Custom Branded Landing Pages`), `${num(X * MNRL.views)} Guaranteed Page Views (${num(MNRL.views)} each)`,
+                  `Up to ${X * MNRL.assets} Photos or Videos (optional)`, "Logo Included on Every Release"];
     if (listOn)   { incA.push(`Influencer List: ${money(MNRL.list)}`); incB.push(`${X} Influencer Lists`); }
-    if (socialOn) { incA.push(`SocialBoost: ${money(MNRL.social)}`);   incB.push(`SocialBoost Included on ${socialQty} Releases`); }
+    if (socialOn) { incA.push(`SocialBoost: ${money(MNRL.social)}`);   incB.push(`SocialBoost on ${X} Releases`); }
 
     return { X, fee, incA, incB, one, alc, alcValue, pkg, save: alc - pkg,
              headA: `MNR Lite: ${money(MNRL.base)}`, headB: `${X} MNR Lite Releases`,
@@ -635,7 +633,7 @@ render();
     const ruleOk = m.pkg % 5 === 0 && (m.pkg - 995) % m.X === 0;
     const chk = ok => ok ? '<span class="chk-ok">✓</span>' : '<span class="chk-bad">✗</span>';
     $("m-discipline").innerHTML =
-      `<span><b>MNR Lite</b> ${money(m.pkg)} · ${(disc * 100).toFixed(1)}% off ${chk(disc <= 0.40)} · $995 ${chk(ruleOk)}</span>` +
+      `<span><b>MNR Lite</b> ${money(m.pkg)} · ${(disc * 100).toFixed(1)}% off ${chk(disc <= 0.40)} · $995 ${chk(ruleOk)} · ${money(Math.round(MNRL_LADDER[m.X] / m.X))} avg per release before add-ons</span>` +
       `<span>A a la carte: ${money(m.alc)} · savings ${money(m.save)}</span>` +
       `<span class="chk-bad">Pack totals are DERIVED, not quoted</span>`;
   }
