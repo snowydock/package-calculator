@@ -568,12 +568,13 @@ render();
     views:       5000,   // guaranteed page views per release
     assets:      3,      // optional photos/videos per release (logo does not count)
     list:        100,    // influencer list per release (MNR Lite rate)
-    social:      135,    // SocialBoost per release
+    social:      135,    // SocialBoost per release, pay as you go
+    socialInPkg: 5,      // Advanced Plan includes SocialBoost on up to 5 releases
     exampleUrl:  "https://www.multivu.com/news",
     note:        "MNR Lite has up to a 48-hour turnaround.",
   };
   // DERIVED, not quoted. Confirm before quoting; overwrite with real totals.
-  const MNRL_LADDER = { 3: 7505, 4: 10015, 5: 12500, 6: 15005, 10: 25005, 12: 30035 };
+  const MNRL_LADDER = { 3: 8495, 4: 10995, 5: 13495, 6: 15995, 10: 25995, 12: 30995 };
 
   const num = n => n.toLocaleString("en-US");
   const ADV = ["Logo 1 Year Unlimited Use", "SEO Webinars", "News Release Widget",
@@ -585,11 +586,12 @@ render();
     const X = parseInt($("m-pack").value, 10);
     const listOn = $("m-list").checked, socialOn = $("m-social").checked;
     const fee = RATE.annualFee;
-    const addPer = (listOn ? MNRL.list : 0) + (socialOn ? MNRL.social : 0);   // same rate in and out of a pack
-    const alcValue = X * (MNRL.base + addPer);
-    const one = MNRL.base + addPer + fee;
+    const listPer = listOn ? MNRL.list : 0;                 // same rate in and out of a pack
+    const socialQty = Math.min(X, MNRL.socialInPkg);        // always included in a pack
+    const alcValue = X * (MNRL.base + listPer) + (socialOn ? socialQty * MNRL.social : 0);
+    const one = MNRL.base + listPer + (socialOn ? MNRL.social : 0) + fee;
     const alc = alcValue + fee;
-    const pkg = MNRL_LADDER[X] + X * addPer;
+    const pkg = MNRL_LADDER[X] + X * listPer;
     const landing = t => `<a href="${MNRL.exampleUrl}" target="_blank" rel="noopener" style="color:#2C2C2A;">${t}</a>`;
 
     const incA = [landing("Custom Branded Landing Page"), `${num(MNRL.views)} Guaranteed Page Views`,
@@ -597,9 +599,10 @@ render();
     const incB = [landing(`${X} Custom Branded Landing Pages`), `${num(X * MNRL.views)} Guaranteed Page Views (${num(MNRL.views)} each)`,
                   `Up to ${X * MNRL.assets} Photos or Videos (optional)`, "Logo Included on Every Release"];
     if (listOn)   { incA.push(`Influencer List: ${money(MNRL.list)}`); incB.push(`${X} Influencer Lists`); }
-    if (socialOn) { incA.push(`SocialBoost: ${money(MNRL.social)}`);   incB.push(`SocialBoost on ${X} Releases`); }
+    if (socialOn) incA.push(`SocialBoost: ${money(MNRL.social)}`);
+    const adv = [...ADV, X <= MNRL.socialInPkg ? "SocialBoost Included on Every Release" : `SocialBoost Included on ${socialQty} Releases`];
 
-    return { X, fee, incA, incB, one, alc, alcValue, pkg, save: alc - pkg,
+    return { X, fee, adv, incA, incB, one, alc, alcValue, pkg, save: alc - pkg,
              headA: `MNR Lite: ${money(MNRL.base)}`, headB: `${X} MNR Lite Releases`,
              fine: "US1 National distribution, unlimited words",
              anchor: `${money(alc)} for the same ${X} releases a la carte`,
@@ -612,7 +615,7 @@ render();
       `<div class="plan-name">Standard Plan: ${money(m.fee)}</div>` +
       `<div class="what-sub">Access to use PR Newswire's services for 12 months</div>`;
     $("m-what-b").innerHTML = `<div class="plan-name">Advanced Plan</div>` +
-      ADV.map(t => `<div class="what-sub">${t}</div>`).join("");
+      m.adv.map(t => `<div class="what-sub">${t}</div>`).join("");
     const rel = (head, inc) => `<div class="rel-head">${head}</div><div class="rel-fine">${m.fine}</div>` +
       inc.map(t => `<div class="m-inc">${t}</div>`).join("");
     $("m-rel-a").innerHTML = rel(m.headA, m.incA);
@@ -629,12 +632,12 @@ render();
     $("m-qpay").textContent = m.qpay ? QPAY_TEXT : "";
 
     $("m-effdate").textContent = `MNR Lite ${money(MNRL.base)} · influencer list ${money(MNRL.list)} · SocialBoost ${money(MNRL.social)} · fee ${money(m.fee)}`;
-    const disc = 1 - m.pkg / m.alcValue;
+    const disc = 1 - (m.pkg - 995) / m.alcValue;   // plan fee excluded
     const ruleOk = m.pkg % 5 === 0 && (m.pkg - 995) % m.X === 0;
     const chk = ok => ok ? '<span class="chk-ok">✓</span>' : '<span class="chk-bad">✗</span>';
     $("m-discipline").innerHTML =
-      `<span><b>MNR Lite</b> ${money(m.pkg)} · ${(disc * 100).toFixed(1)}% off ${chk(disc <= 0.40)} · $995 ${chk(ruleOk)} · ${money(Math.round(MNRL_LADDER[m.X] / m.X))} avg per release before add-ons</span>` +
-      `<span>A a la carte: ${money(m.alc)} · savings ${money(m.save)}</span>` +
+      `<span><b>MNR Lite</b> ${money(m.pkg)} · ${(disc * 100).toFixed(1)}% off excluding plan ${chk(disc <= 0.40)} · $995 ${chk(ruleOk)}</span>` +
+      `<span>A a la carte: ${money(m.alc)} · ${m.save > 0 ? `savings ${money(m.save)}` : `<span class="chk-bad">pack costs ${money(-m.save)} more</span>`}</span>` +
       `<span class="chk-bad">Pack totals are DERIVED, not quoted</span>`;
   }
 
@@ -658,7 +661,7 @@ render();
       row(div(`font-size:15px;${ink}`, "<b>Option A:</b> Pay as you go / a la carte"),
           div(`font-size:15px;${ink}`, "<b>Option B:</b> Package / Bundle of Releases")) +
       row(plan(`Standard Plan: ${money(m.fee)}`) + div(`font-size:13px;${grey}margin-top:4px;`, "Access to use PR Newswire's services for 12 months"),
-          plan("Advanced Plan") + ADV.map(t => div(`font-size:13px;${ink}`, t)).join("")) +
+          plan("Advanced Plan") + m.adv.map(t => div(`font-size:13px;${ink}`, t)).join("")) +
       row(rel(m.headA, m.incA), rel(m.headB, m.incB)) +
       row(total(`Total for one release = ${money(m.one)}`) + div(`font-size:13px;${grey}${ital}margin-top:4px;`, m.anchor),
           total(`Total = ${money(m.pkg)}`) + (m.save > 0 ? div(`font-size:14px;${grey}margin-top:6px;`, `You save ${money(m.save)} vs a la carte`) : ""), true) +
