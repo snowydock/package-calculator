@@ -102,6 +102,24 @@ body.client { padding-top: 38px; }
   .grid { grid-template-columns: 1fr; }
   .cell { border-right: none; }
 }
+
+/* ============================================================
+   MNR LITE TAB — additive only. body.mnrl swaps which set shows.
+   Nothing above this line was changed to add it.
+   ============================================================ */
+.tabs { display: flex; gap: 6px; margin-bottom: 15px; }
+.tab-btn {
+  font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; cursor: pointer;
+  border: 1px solid #D6D4CC; border-radius: 6px; background: #fff; color: #5F5E5A;
+}
+.tab-btn[aria-selected="true"] { background: #2C2C2A; border-color: #2C2C2A; color: #fff; }
+.tab-btn:focus-visible { outline: 2px solid #2C2C2A; outline-offset: 2px; }
+body:not(.mnrl) .m-only { display: none; }
+body.mnrl .controls > .ctrl-row:not(.m-only), body.mnrl #effdate, body.mnrl #discipline,
+body.mnrl .card:not(.m-only), body.mnrl #prepared, body.mnrl #qpay, body.mnrl #copy-btn { display: none; }
+#m-copy-btn { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
+.m-inc { font-size: 14px; margin-top: 7px; }
+.m-inc a { color: #2C2C2A; }
 </style>
 </head>
 <body>
@@ -110,6 +128,36 @@ body.client { padding-top: 38px; }
   <!-- ============ WORKING CONTROLS ============ -->
   <div class="controls">
     <h2>Working view · your inputs</h2>
+    <div class="tabs" role="tablist" aria-label="Product">
+      <button class="tab-btn" id="tab-us1" type="button" role="tab" aria-selected="true">US1</button>
+      <button class="tab-btn" id="tab-mnrl" type="button" role="tab" aria-selected="false">MNR Lite</button>
+    </div>
+    <div class="ctrl-row m-only">
+      <div class="field">
+        <label for="m-pack">Pack size</label>
+        <select id="m-pack">
+          <option value="3">3 releases</option>
+          <option value="4" selected>4 releases</option>
+          <option value="5">5 releases</option>
+          <option value="6">6 releases</option>
+          <option value="10">10 releases</option>
+          <option value="12">12 releases</option>
+        </select>
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="m-list" type="checkbox">
+        <label for="m-list">Add influencer list</label>
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="m-social" type="checkbox">
+        <label for="m-social">Add SocialBoost</label>
+      </div>
+      <div class="field">
+        <label for="m-client">Client name</label>
+        <input id="m-client" type="text" value="" placeholder="Prepared for..." style="min-width:170px">
+      </div>
+    </div>
+    <div class="eff-date m-only" id="m-effdate"></div>
     <div class="ctrl-row">
       <div class="field">
         <label for="pack">Pack size</label>
@@ -151,6 +199,7 @@ body.client { padding-top: 38px; }
   </div>
 
   <div class="discipline" id="discipline"></div>
+  <div class="discipline m-only" id="m-discipline"></div>
 
   <!-- ============ THE CARD ============ -->
   <div class="card">
@@ -173,6 +222,32 @@ body.client { padding-top: 38px; }
   </div>
   <div class="prepared" id="prepared"></div>
   <div class="qpay-note" id="qpay"></div>
+
+  <!-- ============ THE CARD: MNR LITE ============ -->
+  <div class="card m-only">
+    <div class="grid band-head">
+      <div class="cell"><span class="col-title"><b>Option A:</b> Pay as you go / a la carte</span></div>
+      <div class="cell"><span class="col-title"><b>Option B:</b> Package / Bundle of Releases</span></div>
+    </div>
+    <div class="grid band-what">
+      <div class="cell" id="m-what-a"></div>
+      <div class="cell" id="m-what-b"></div>
+    </div>
+    <div class="grid band-rel">
+      <div class="cell" id="m-rel-a"></div>
+      <div class="cell" id="m-rel-b"></div>
+    </div>
+    <div class="grid band-total">
+      <div class="cell" id="m-tot-a"></div>
+      <div class="cell" id="m-tot-b"></div>
+    </div>
+  </div>
+  <div class="prepared m-only" id="m-prepared"></div>
+  <div class="qpay-note m-only" id="m-note"></div>
+  <div class="qpay-note m-only" id="m-qpay"></div>
+
+  <button class="toggle-btn m-only" id="m-copy-btn" aria-label="Copy MNR Lite chart for email" title=""
+          style="position:fixed;bottom:18px;right:18px;margin:0;"></button>
 
   <button class="toggle-btn" id="copy-btn" aria-label="Copy chart for email" title=""
           style="position:fixed;bottom:18px;right:18px;margin:0;"></button>
@@ -480,6 +555,143 @@ $("toggle").addEventListener("click", () => {
     document.body.classList.contains("client") ? "Show working view" : "Show screenshare view");
 });
 render();
+</script>
+<script>
+/* ============================================================
+   MNR LITE TAB — self-contained. Reads the plan fee and the
+   quarterly threshold from the US1 script above; writes nothing
+   to it. To reprice, change ONLY MNRL and MNRL_LADDER.
+   ============================================================ */
+(() => {
+  const MNRL = {
+    base:        2700,   // one MNR Lite ($3,025 single total less $325 Standard Plan)
+    views:       5000,   // guaranteed paid views per release
+    assets:      3,      // multimedia assets per release
+    list:        100,    // influencer list per release (MNR Lite rate)
+    social:      135,    // SocialBoost per release, pay as you go
+    socialInPkg: 5,      // Advanced Plan includes SocialBoost on up to 5 releases
+    exampleUrl:  "https://www.multivu.com/news",
+    note:        "MNR Lite has up to a 48-hour turnaround.",
+  };
+  // DERIVED, not quoted: $995 rule, 40% ceiling, low end of the volume curve.
+  const MNRL_LADDER = { 3: 6995, 4: 8995, 5: 10795, 6: 12095, 10: 18895, 12: 21035 };
+
+  const num = n => n.toLocaleString("en-US");
+  const ADV = ["Logo 1 Year Unlimited Use", "SEO Webinars", "News Release Widget",
+               "Organization Profile on PRNewswire.com", "PR Newswire Resource Page"];
+  const QPAY_TEXT = "Packages over $5,000 may be split into quarterly payments with a card on file.";
+
+  /* One model feeds both the on-screen card and the copied email. */
+  function model() {
+    const X = parseInt($("m-pack").value, 10);
+    const listOn = $("m-list").checked, socialOn = $("m-social").checked;
+    const fee = RATE.annualFee;
+    const socialQty = socialOn ? Math.min(X, MNRL.socialInPkg) : 0;
+    const listPer = listOn ? MNRL.list : 0;
+    const alcValue = X * (MNRL.base + listPer) + socialQty * MNRL.social;
+    const one = MNRL.base + listPer + (socialOn ? MNRL.social : 0) + fee;
+    const alc = alcValue + fee;
+    const pkg = MNRL_LADDER[X] + X * listPer;
+    const landing = t => `<a href="${MNRL.exampleUrl}" target="_blank" rel="noopener" style="color:#2C2C2A;">${t}</a>`;
+
+    const incA = [landing("Branded Landing Page"), `${num(MNRL.views)} Guaranteed Paid Views`,
+                  `Up to ${MNRL.assets} Multimedia Assets (Photos or Videos)`, "Logo Included"];
+    const incB = [landing(`${X} Branded Landing Pages`), `${num(X * MNRL.views)} Guaranteed Paid Views (${num(MNRL.views)} each)`,
+                  `Up to ${X * MNRL.assets} Multimedia Assets (${MNRL.assets} each)`, "Logo Included on Every Release"];
+    if (listOn)   { incA.push(`Influencer List: ${money(MNRL.list)}`); incB.push(`${X} Influencer Lists`); }
+    if (socialOn) { incA.push(`SocialBoost: ${money(MNRL.social)}`);   incB.push(`SocialBoost Included on ${socialQty} Releases`); }
+
+    return { X, fee, incA, incB, one, alc, alcValue, pkg, save: alc - pkg,
+             headA: `MNR Lite: ${money(MNRL.base)}`, headB: `${X} MNR Lite Releases`,
+             fine: "US1 National distribution, unlimited words",
+             anchor: `${money(alc)} for the same ${X} releases a la carte`,
+             qpay: pkg > QPAY_THRESHOLD };
+  }
+
+  function renderM() {
+    const m = model();
+    $("m-what-a").innerHTML =
+      `<div class="plan-name">Standard Plan: ${money(m.fee)}</div>` +
+      `<div class="what-sub">Access to use PR Newswire's services for 12 months</div>`;
+    $("m-what-b").innerHTML = `<div class="plan-name">Advanced Plan</div>` +
+      ADV.map(t => `<div class="what-sub">${t}</div>`).join("");
+    const rel = (head, inc) => `<div class="rel-head">${head}</div><div class="rel-fine">${m.fine}</div>` +
+      inc.map(t => `<div class="m-inc">${t}</div>`).join("");
+    $("m-rel-a").innerHTML = rel(m.headA, m.incA);
+    $("m-rel-b").innerHTML = rel(m.headB, m.incB);
+    $("m-tot-a").innerHTML =
+      `<div class="tot-main">Total for one release = ${money(m.one)}</div><div class="tot-anchor">${m.anchor}</div>`;
+    $("m-tot-b").innerHTML =
+      `<div class="tot-main">Total = ${money(m.pkg)}</div>` +
+      (m.save > 0 ? `<div class="tot-save">You save ${money(m.save)} vs a la carte</div>` : ``);
+
+    const client = $("m-client").value.trim();
+    $("m-prepared").textContent = client ? `Prepared for ${client}` : "";
+    $("m-note").textContent = MNRL.note;
+    $("m-qpay").textContent = m.qpay ? QPAY_TEXT : "";
+
+    $("m-effdate").textContent = `MNR Lite ${money(MNRL.base)} · influencer list ${money(MNRL.list)} · SocialBoost ${money(MNRL.social)} · fee ${money(m.fee)}`;
+    const disc = 1 - m.pkg / m.alcValue;
+    const ruleOk = m.pkg % 5 === 0 && (m.pkg - 995) % m.X === 0;
+    const chk = ok => ok ? '<span class="chk-ok">✓</span>' : '<span class="chk-bad">✗</span>';
+    $("m-discipline").innerHTML =
+      `<span><b>MNR Lite</b> ${money(m.pkg)} · ${(disc * 100).toFixed(1)}% off ${chk(disc <= 0.40)} · $995 ${chk(ruleOk)}</span>` +
+      `<span>A a la carte: ${money(m.alc)} · savings ${money(m.save)}</span>` +
+      `<span class="chk-bad">Pack totals are DERIVED, not quoted</span>`;
+  }
+
+  /* Outlook-safe: tables and inline styles only, same look as the US1 chart. */
+  function buildEmailM() {
+    const m = model();
+    const bdr = "1px solid #2C2C2A;", ink = "color:#2C2C2A;", grey = "color:#5F5E5A;", ital = "font-style:italic;";
+    const row = (a, b, last) => {
+      const base = `padding:16px 22px;vertical-align:top;text-align:center;${last ? "" : `border-bottom:${bdr}`}`;
+      return `<tr><td style="${base}border-right:${bdr}">${a}</td><td style="${base}">${b}</td></tr>`;
+    };
+    const div = (style, t) => `<div style="${style}">${t}</div>`;
+    const plan = t => div(`font-size:15px;font-weight:bold;text-decoration:underline;${ink}`, t);
+    const rel = (head, inc) => div(`font-size:15px;font-weight:bold;${ink}`, head) +
+      div(`font-size:12px;${grey}${ital}margin-top:2px;`, m.fine) +
+      inc.map(t => div(`font-size:14px;${ink}margin-top:7px;`, t)).join("");
+    const total = t => div(`font-size:18px;font-weight:bold;${ink}`, t);
+    const foot = t => div(`font-size:11px;${grey}${ital}text-align:center;margin-top:10px;max-width:720px;font-family:Arial,Helvetica,sans-serif;`, t);
+    return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:${bdr}width:100%;max-width:720px;` +
+      `font-family:Arial,Helvetica,sans-serif;table-layout:fixed;"><colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>` +
+      row(div(`font-size:15px;${ink}`, "<b>Option A:</b> Pay as you go / a la carte"),
+          div(`font-size:15px;${ink}`, "<b>Option B:</b> Package / Bundle of Releases")) +
+      row(plan(`Standard Plan: ${money(m.fee)}`) + div(`font-size:13px;${grey}margin-top:4px;`, "Access to use PR Newswire's services for 12 months"),
+          plan("Advanced Plan") + ADV.map(t => div(`font-size:13px;${ink}`, t)).join("")) +
+      row(rel(m.headA, m.incA), rel(m.headB, m.incB)) +
+      row(total(`Total for one release = ${money(m.one)}`) + div(`font-size:13px;${grey}${ital}margin-top:4px;`, m.anchor),
+          total(`Total = ${money(m.pkg)}`) + (m.save > 0 ? div(`font-size:14px;${grey}margin-top:6px;`, `You save ${money(m.save)} vs a la carte`) : ""), true) +
+      `</table>` + foot(MNRL.note) + (m.qpay ? foot(QPAY_TEXT) : "");
+  }
+
+  async function copyM() {
+    const btn = $("m-copy-btn");
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([buildEmailM()], { type: "text/html" }),
+        "text/plain": new Blob(["Pricing chart (open in an HTML-capable email client)."], { type: "text/plain" }),
+      })]);
+      flash(btn, "#3a7d44");
+    } catch (e) { flash(btn, "#b0402f"); }
+  }
+
+  function showTab(mnrl) {
+    document.body.classList.toggle("mnrl", mnrl);
+    $("tab-us1").setAttribute("aria-selected", String(!mnrl));
+    $("tab-mnrl").setAttribute("aria-selected", String(mnrl));
+  }
+  $("tab-us1").addEventListener("click", () => showTab(false));
+  $("tab-mnrl").addEventListener("click", () => showTab(true));
+  ["m-pack", "m-list", "m-social"].forEach(id => $(id).addEventListener("change", renderM));
+  // client name carries across tabs
+  $("m-client").addEventListener("input", () => { $("client").value = $("m-client").value; render(); renderM(); });
+  $("client").addEventListener("input", () => { $("m-client").value = $("client").value; renderM(); });
+  $("m-copy-btn").addEventListener("click", copyM);
+  renderM();
+})();
 </script>
 </body>
 </html>
