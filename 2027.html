@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Package Calculator (2027 rates)</title>
+<style>
+/* ============================================================
+   HOUSE STYLE — hardcoded light. No CSS vars, no dark mode.
+   #2C2C2A primary · #5F5E5A secondary · #F4F2EC tiles · #D6D4CC borders
+   ============================================================ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #ffffff; color: #2C2C2A; line-height: 1.45;
+  padding: 26px 30px 60px; -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1040px; margin: 0 auto; }
+
+/* ---------- WORKING VIEW (hidden on screenshare) ---------- */
+.controls {
+  border: 1px solid #D6D4CC; border-radius: 10px; padding: 16px 20px;
+  margin-bottom: 18px; background: #F4F2EC;
+}
+.controls h2 {
+  font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase;
+  color: #5F5E5A; font-weight: 700; margin-bottom: 13px;
+}
+.ctrl-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 12px; color: #5F5E5A; font-weight: 600; }
+.field input, .field select {
+  font-size: 15px; padding: 8px 10px; border: 1px solid #D6D4CC;
+  border-radius: 6px; background: #fff; color: #2C2C2A; min-width: 88px;
+}
+.field input:focus, .field select:focus { outline: 2px solid #2C2C2A; outline-offset: -1px; }
+.mm-toggle { display: flex; align-items: center; gap: 8px; }
+.mm-toggle input { min-width: auto; width: 18px; height: 18px; }
+.mm-toggle label { font-size: 13px; color: #2C2C2A; font-weight: 600; }
+#mm-count-field.disabled { opacity: .4; pointer-events: none; }
+.toggle-btn {
+  display: block; margin-left: auto; width: 26px; height: 26px; padding: 0;
+  cursor: pointer; border: 1px solid #2C2C2A; border-radius: 4px;
+  background: #2C2C2A; font-size: 0; line-height: 0; color: transparent;
+  opacity: .55;
+}
+.toggle-btn:hover { opacity: 1; }
+.toggle-btn:focus-visible { outline: 2px solid #2C2C2A; outline-offset: 2px; }
+/* copy button: faint inner border so Mike can tell it from the toggle; reads as noise to anyone else */
+#copy-btn { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
+@media print { .toggle-btn { display: none; } }
+.toggle-btn:hover { background: #000; }
+
+.discipline {
+  margin-bottom: 20px; border: 1px dashed #D6D4CC; border-radius: 8px;
+  padding: 11px 16px; font-size: 12.5px; color: #5F5E5A;
+  display: flex; flex-wrap: wrap; gap: 8px 24px;
+}
+.discipline b { color: #2C2C2A; font-weight: 700; }
+.chk-ok { color: #2C2C2A; } .chk-bad { color: #b0402f; font-weight: 700; }
+.eff-date { font-size: 11.5px; color: #5F5E5A; margin-top: 8px; }
+
+/* ---------- THE CARD (screenshare surface) ---------- */
+.card { border: 1px solid #2C2C2A; background: #fff; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; }
+.cell { padding: 20px 26px; border-right: 1px solid #2C2C2A; }
+.cell:last-child { border-right: none; }
+
+.band-head .cell { border-bottom: 1px solid #2C2C2A; text-align: center; padding: 16px 26px; }
+.band-what .cell { border-bottom: 1px solid #2C2C2A; text-align: center; min-height: 120px; }
+.band-rel  .cell { border-bottom: 1px solid #2C2C2A; text-align: center; min-height: 150px;
+                    display: flex; flex-direction: column; }
+.band-total .cell { text-align: center; }
+
+.col-title { font-size: 15px; font-weight: 400; }
+.col-title b { font-weight: 700; }
+
+.plan-name { font-size: 15.5px; font-weight: 700; text-decoration: underline; margin-bottom: 4px; }
+.what-sub { font-size: 13px; color: #2C2C2A; }
+
+.rel-head { font-size: 15px; font-weight: 700; }
+.rel-fine { font-size: 12px; font-style: italic; color: #5F5E5A; margin-top: 2px; }
+.rel-mm { font-size: 14px; font-weight: 700; }
+.rel-slot { min-height: 46px; margin-top: 10px; }
+.rel-slot-empty { margin-top: 10px; }
+.rel-spacer { flex: 1; }
+.rel-benefit { font-size: 14px; font-weight: 700; margin: 6px 0; }
+.rel-benefit-empty { min-height: 20px; }
+
+.tot-main { font-size: 18px; font-weight: 700; }
+.tot-anchor { font-size: 13px; color: #5F5E5A; font-style: italic; margin-top: 4px; }
+.tot-save { font-size: 14px; color: #5F5E5A; margin-top: 6px; }
+.tot-benefit { font-size: 13px; color: #5F5E5A; font-style: italic; margin-top: 2px; }
+
+.prepared { text-align: center; font-size: 12px; color: #5F5E5A; margin-top: 12px; }
+.qpay-note { text-align: center; font-size: 11.5px; font-style: italic; color: #5F5E5A; margin-top: 4px; }
+
+body.client .controls, body.client .discipline { display: none; }
+body.client { padding-top: 38px; }
+
+@media (max-width: 720px) {
+  .grid { grid-template-columns: 1fr; }
+  .cell { border-right: none; }
+}
+
+/* ============================================================
+   MNR LITE TAB — additive only. body.mnrl swaps which set shows.
+   Nothing above this line was changed to add it.
+   ============================================================ */
+.tabs { display: flex; gap: 6px; margin-bottom: 15px; }
+.tab-btn {
+  font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; cursor: pointer;
+  border: 1px solid #D6D4CC; border-radius: 6px; background: #fff; color: #5F5E5A;
+}
+.tab-btn[aria-selected="true"] { background: #2C2C2A; border-color: #2C2C2A; color: #fff; }
+/* US1 is the lead product: bigger tab, set apart. The rest are secondary. */
+.tabs { flex-wrap: wrap; align-items: center; }
+#tab-us1 { font-size: 17px; font-weight: 700; padding: 11px 30px; border: 2px solid #2C2C2A; color: #2C2C2A; margin-right: 8px; }
+#tab-us1[aria-selected="true"] { color: #fff; }
+.tab-gap { width: 1px; height: 24px; background: #D6D4CC; margin: 0 6px; }
+.tab-btn:focus-visible { outline: 2px solid #2C2C2A; outline-offset: 2px; }
+body:not(.mnrl) .m-only { display: none; }
+body.mnrl .controls > .ctrl-row:not(.m-only), body.mnrl #effdate, body.mnrl #discipline,
+body.mnrl .card:not(.m-only), body.mnrl #prepared, body.mnrl #qpay, body.mnrl #copy-btn { display: none; }
+#m-copy-btn { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
+#s-copy-btn { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
+body:not(.single) .s-only { display: none; }
+body.single .controls > .ctrl-row:not(.s-only), body.single #effdate, body.single #discipline,
+body.single .card:not(.s-only), body.single #prepared, body.single #qpay, body.single #copy-btn { display: none; }
+.s-row .cell { padding: 6px 26px; text-align: center; }
+.s-row:first-child .cell { padding-top: 20px; }
+.s-row:last-child .cell { padding-bottom: 20px; }
+#s-rows { border-bottom: 1px solid #2C2C2A; }
+.s-item { font-size: 14px; }
+.s-item.strong { font-weight: 700; }
+.s-item a { color: #2C2C2A; }
+.m-inc { font-size: 14px; margin-top: 7px; }
+.m-inc a { color: #2C2C2A; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ WORKING CONTROLS ============ -->
+  <div class="controls">
+    <h2>Working view · your inputs</h2>
+    <div class="tabs" role="tablist" aria-label="Product">
+      <button class="tab-btn" id="tab-us1" type="button" role="tab" aria-selected="true">US1 Pack</button>
+      <button class="tab-btn" id="tab-reg" type="button" role="tab" aria-selected="false">Regional</button>
+      <button class="tab-btn" id="tab-nym" type="button" role="tab" aria-selected="false">NY Metro</button>
+      <button class="tab-btn" id="tab-state" type="button" role="tab" aria-selected="false">State</button>
+      <span class="tab-gap" aria-hidden="true"></span>
+      <button class="tab-btn" id="tab-single" type="button" role="tab" aria-selected="false">US1 vs MNR</button>
+      <button class="tab-btn" id="tab-mnrl" type="button" role="tab" aria-selected="false">MNR Pack</button>
+    </div>
+    <div class="ctrl-row m-only">
+      <div class="field">
+        <label for="m-pack">Pack size</label>
+        <select id="m-pack">
+          <option value="3">3 releases</option>
+          <option value="4" selected>4 releases</option>
+          <option value="5">5 releases</option>
+          <option value="6">6 releases</option>
+          <option value="10">10 releases</option>
+          <option value="12">12 releases</option>
+        </select>
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="m-list" type="checkbox">
+        <label for="m-list">Add influencer list</label>
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="m-social" type="checkbox">
+        <label for="m-social">Add SocialBoost</label>
+      </div>
+      <div class="field">
+        <label for="m-client">Client name</label>
+        <input id="m-client" type="text" value="" placeholder="Prepared for..." style="min-width:170px">
+      </div>
+    </div>
+    <div class="eff-date m-only" id="m-effdate"></div>
+    <div class="ctrl-row s-only">
+      <div class="field">
+        <label for="s-words">Word count</label>
+        <input id="s-words" type="number" min="1" step="1" value="400">
+      </div>
+      <div class="field">
+        <label for="s-photos">Photos / videos (0 to 3)</label>
+        <input id="s-photos" type="number" min="0" max="3" step="1" value="0">
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="s-logo" type="checkbox">
+        <label for="s-logo">Wants a logo</label>
+      </div>
+      <div class="field">
+        <label for="s-price">MNR price</label>
+        <input id="s-price" type="number" min="1" step="5" value="2700">
+      </div>
+      <div class="field">
+        <label for="s-client">Client name</label>
+        <input id="s-client" type="text" value="" placeholder="Prepared for..." style="min-width:170px">
+      </div>
+    </div>
+    <div class="ctrl-row">
+      <div class="field">
+        <label for="pack">Pack size</label>
+        <select id="pack">
+          <option value="3">3 releases</option>
+          <option value="4" selected>4 releases</option>
+          <option value="5">5 releases</option>
+          <option value="6">6 releases</option>
+          <option value="10">10 releases</option>
+          <option value="12">12 releases</option>
+          <option value="24">24 releases</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="words">Word count / release</label>
+        <input id="words" type="number" min="1" step="1" value="400">
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="mm-on" type="checkbox">
+        <label for="mm-on">Add multimedia</label>
+      </div>
+      <div class="field" id="mm-count-field">
+        <label for="mm">Assets / release</label>
+        <input id="mm" type="number" min="1" step="1" value="1">
+      </div>
+      <div class="field mm-toggle" style="align-self:flex-end;padding-bottom:8px">
+        <input id="logo-on" type="checkbox">
+        <label for="logo-on">Add logo (Option A)</label>
+      </div>
+      <div class="field">
+        <label for="client">Client name</label>
+        <input id="client" type="text" value="" placeholder="Prepared for..." style="min-width:170px">
+      </div>
+    </div>
+    <div class="eff-date" id="effdate"></div>
+  </div>
+
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:18px;">
+    <button class="toggle-btn" id="toggle" aria-label="Toggle working view" title=""></button>
+  </div>
+
+  <div class="discipline" id="discipline"></div>
+  <div class="discipline m-only" id="m-discipline"></div>
+  <div class="discipline s-only" id="s-discipline"></div>
+
+  <!-- ============ THE CARD ============ -->
+  <div class="card">
+    <div class="grid band-head">
+      <div class="cell"><span class="col-title"><b>Option A:</b> Pay as you go / a la carte</span></div>
+      <div class="cell"><span class="col-title"><b>Option B:</b> Package / Bundle of Releases</span></div>
+    </div>
+    <div class="grid band-what">
+      <div class="cell" id="what-a"></div>
+      <div class="cell" id="what-b"></div>
+    </div>
+    <div class="grid band-rel">
+      <div class="cell" id="rel-a"></div>
+      <div class="cell" id="rel-b"></div>
+    </div>
+    <div class="grid band-total">
+      <div class="cell" id="tot-a"></div>
+      <div class="cell" id="tot-b"></div>
+    </div>
+  </div>
+  <div class="prepared" id="prepared"></div>
+  <div class="qpay-note" id="qpay"></div>
+
+  <!-- ============ THE CARD: ONE US1 vs ONE MNR ============ -->
+  <div class="card s-only">
+    <div class="grid band-head">
+      <div class="cell"><span class="col-title"><b>Option A:</b> US1 National Release</span></div>
+      <div class="cell"><span class="col-title"><b>Option B:</b> Multichannel News Release</span></div>
+    </div>
+    <div class="grid band-what" id="s-what"></div>
+    <div id="s-rows"></div>
+    <div class="grid band-total" id="s-tot"></div>
+  </div>
+  <div class="prepared s-only" id="s-prepared"></div>
+  <div class="qpay-note s-only" id="s-note"></div>
+
+  <button class="toggle-btn s-only" id="s-copy-btn" aria-label="Copy US1 vs MNR chart for email" title=""
+          style="position:fixed;bottom:18px;right:18px;margin:0;"></button>
+
+  <!-- ============ THE CARD: MNR LITE ============ -->
+  <div class="card m-only">
+    <div class="grid band-head">
+      <div class="cell"><span class="col-title"><b>Option A:</b> Pay as you go / a la carte</span></div>
+      <div class="cell"><span class="col-title"><b>Option B:</b> Package / Bundle of Releases</span></div>
+    </div>
+    <div class="grid band-what">
+      <div class="cell" id="m-what-a"></div>
+      <div class="cell" id="m-what-b"></div>
+    </div>
+    <div class="grid band-rel">
+      <div class="cell" id="m-rel-a"></div>
+      <div class="cell" id="m-rel-b"></div>
+    </div>
+    <div class="grid band-total">
+      <div class="cell" id="m-tot-a"></div>
+      <div class="cell" id="m-tot-b"></div>
+    </div>
+  </div>
+  <div class="prepared m-only" id="m-prepared"></div>
+  <div class="qpay-note m-only" id="m-note"></div>
+  <div class="qpay-note m-only" id="m-qpay"></div>
+
+  <button class="toggle-btn m-only" id="m-copy-btn" aria-label="Copy MNR Lite chart for email" title=""
+          style="position:fixed;bottom:18px;right:18px;margin:0;"></button>
+
+  <button class="toggle-btn" id="copy-btn" aria-label="Copy chart for email" title=""
+          style="position:fixed;bottom:18px;right:18px;margin:0;"></button>
+
+</div>
+
+<script>
+/* ============================================================
+   CISION RATE CARD — 2027. Checked against the Salesforce Product
+   Search Catalog on December 30, 2026. When Cision reprices, change ONLY these values.
+   Do not edit the logic below to fix a price.
+   ============================================================ */
+const RATE = {
+  effectiveDate: "2027",
+  us1Base:   1200,   // US1 National, up to 400 words
+  wordBlock: 385,    // US1, each additional 100 words
+  mmFirst:   580,    // multimedia, first asset (rack / PAYG)
+  mmAddl:    450,    // multimedia, additional asset (rack / PAYG)
+  logo:      705,    // logo a la carte (free in package; NOT offered in Option A)
+  annualFee: 325,    // standard plan annual fee (Option A "cost of admission")
+};
+const ADV_PLAN = 1295;   // Advanced Plan back-end cost (was 995). Drives the divisibility check
+
+/* ============================================================
+   PACK PRODUCTS, 2027. One entry per tab.
+   list  = one release a la carte, up to 400 words
+   word  = each additional 100 words a la carte
+   packs = pack size: release-only total. Every total was entered in a
+           Salesforce test quote on December 30, 2026 and matched.
+   Each total passes (Total - 1295) / pack size = whole number and ends
+   in 0 or 5. Photos add MM_PKG_PER_ASSET per asset per release.
+   ============================================================ */
+const PRODUCTS = {
+  us1:   { short: "US1",      one: "US1 National Release",   many: "US1 National Releases",   list: RATE.us1Base, word: RATE.wordBlock,
+           packs: { 3: 3290, 4: 4275, 5: 5320, 6: 6215, 10: 9495, 12: 11075, 24: 20375 } },
+  reg:   { short: "Regional", one: "Regional Release",       many: "Regional Releases",       list: 845, word: 240,
+           packs: { 3: 3140, 4: 3855, 5: 4570, 6: 5285, 10: 8195, 12: 9575, 24: 17615 } },
+  nym:   { short: "NY Metro", one: "New York Metro Release", many: "New York Metro Releases", list: 700, word: 210,
+           packs: { 3: 2765, 4: 3335, 5: 3920, 6: 4505, 10: 6845, 12: 7955, 24: 14615 } },
+  state: { short: "State",    one: "State Release",          many: "State Releases",          list: 545, word: 205,   // any state except NY
+           packs: { 3: 2390, 4: 2835, 5: 3295, 6: 3755, 10: 5595, 12: 6455, 24: 11615 } },
+};
+let product = "us1";   // set by the tabs
+const MM_PKG_PER_ASSET = 290;   // in-package multimedia, per asset per release
+const QPAY_THRESHOLD   = 5000;
+
+const $ = id => document.getElementById(id);
+const money = n => "$" + n.toLocaleString("en-US");
+const wordBlocks = w => w <= 400 ? 0 : Math.ceil((w - 400) / 100);
+const paygMM = k => k <= 0 ? 0 : RATE.mmFirst + Math.max(0, k - 1) * RATE.mmAddl;
+
+function render() {
+  const P      = PRODUCTS[product];
+  const X      = parseInt($("pack").value, 10);
+  const words  = Math.max(1, parseInt($("words").value || "400", 10));
+  const mmOn   = $("mm-on").checked;
+  const mmCount= mmOn ? Math.max(1, parseInt($("mm").value || "1", 10)) : 0;
+  const logoOn = $("logo-on").checked;
+  const client = $("client").value.trim();
+
+  $("mm-count-field").classList.toggle("disabled", !mmOn);
+
+  const blocks        = wordBlocks(words);
+  const overagePerRel = blocks * P.word;
+  const mmPerRelPAYG  = paygMM(mmCount);
+
+  /* ---------- OPTION A ---------- */
+  $("what-a").innerHTML =
+    `<div class="plan-name">Standard Plan: ${money(RATE.annualFee)}</div>` +
+    `<div class="what-sub">Access to use PR Newswire's services for 12 months</div>`;
+
+  let relA = `<div class="rel-head">${P.one} &mdash; ${money(P.list)}</div>`;
+  relA += `<div class="rel-fine">first 400 words; ${money(P.word)} per additional 100 words</div>`;
+  // overage slot — filled on A only when words exceed 400; reserved space otherwise
+  if (blocks > 0) {
+    relA += `<div class="rel-slot">` +
+              `<div class="rel-mm">Word Overage &mdash; ${money(overagePerRel)}</div>` +
+              `<div class="rel-fine">${blocks} additional 100-word block${blocks>1?"s":""}</div>` +
+            `</div>`;
+  } else {
+    relA += `<div class="rel-slot rel-slot-empty"></div>`;
+  }
+  // multimedia slot — filled on both columns when MM is on; reserved otherwise
+  if (mmOn) {
+    const mmPrice = mmCount === 1
+      ? `${money(RATE.mmFirst)}`
+      : `${money(RATE.mmFirst)} first, ${money(RATE.mmAddl)} each additional`;
+    relA += `<div class="rel-slot">` +
+              `<div class="rel-mm">${mmCount} Multimedia Asset${mmCount>1?"s":""} (Photos or Videos)</div>` +
+              `<div class="rel-fine">${mmPrice}</div>` +
+            `</div>`;
+  } else {
+    relA += `<div class="rel-slot rel-slot-empty"></div>`;
+  }
+  relA += `<div class="rel-spacer"></div>`;
+  if (logoOn) {
+    relA += `<div class="rel-benefit">Company Logo &mdash; ${money(RATE.logo)}</div>`;
+  } else {
+    relA += `<div class="rel-benefit rel-benefit-empty"></div>`;
+  }
+  $("rel-a").innerHTML = relA;
+
+  const logoCost   = logoOn ? RATE.logo : 0;
+  const oneRelease = P.list + overagePerRel + mmPerRelPAYG + RATE.annualFee + logoCost;
+  const alcTotal   = X * (P.list + overagePerRel + mmPerRelPAYG) + RATE.annualFee + logoCost;
+  $("tot-a").innerHTML =
+    `<div class="tot-main">Total for one release = ${money(oneRelease)}</div>` +
+    `<div class="tot-anchor">${money(alcTotal)} for the same ${X} releases a la carte</div>`;
+
+  /* ---------- OPTION B/C (package) ---------- */
+  const isC = mmOn;
+  const pkgTotal = P.packs[X] + mmCount * X * MM_PKG_PER_ASSET;
+
+  $("what-b").innerHTML =
+    `<div class="plan-name">Advanced Plan</div>` +
+    `<div class="what-sub">Logo 1 Year Unlimited Use</div>` +
+    `<div class="what-sub">SEO Webinars</div>` +
+    `<div class="what-sub">News Release Widget</div>` +
+    `<div class="what-sub">Organization Profile on PRNewswire.com</div>` +
+    `<div class="what-sub">PR Newswire Resource Page</div>` +
+    `<div class="what-sub">Unlimited Words (no overage fees)</div>`;
+
+  let relB = `<div class="rel-head">${X} ${P.many}</div>`;
+  relB += `<div class="rel-fine">unlimited words</div>`;
+  // overage slot — B never has an overage; reserve the space so MM lines align with A
+  relB += `<div class="rel-slot rel-slot-empty"></div>`;
+  // multimedia slot — mirrors A's position
+  if (mmOn) {
+    const mmTotal = mmCount * X;
+    relB += `<div class="rel-slot">` +
+              `<div class="rel-mm">${mmTotal} Multimedia Asset${mmTotal>1?"s":""} (Photos or Videos)</div>` +
+            `</div>`;
+  } else {
+    relB += `<div class="rel-slot rel-slot-empty"></div>`;
+  }
+  relB += `<div class="rel-spacer"></div>`;
+  relB += `<div class="rel-benefit">Includes 1 FREE Logo (savings of ${money(RATE.logo)})</div>`;
+  $("rel-b").innerHTML = relB;
+
+  const savings = alcTotal - pkgTotal;
+  $("tot-b").innerHTML =
+    `<div class="tot-main">Total = ${money(pkgTotal)}</div>` +
+    (savings > 0 ? `<div class="tot-save">You save ${money(savings)} vs a la carte</div>` : ``) +
+    `<div class="tot-benefit">Plus unlimited words &mdash; no overage fees</div>`;
+
+  /* ---------- footer ---------- */
+  $("prepared").textContent = client ? `Prepared for ${client}` : "";
+  $("qpay").textContent = pkgTotal > QPAY_THRESHOLD
+    ? "Packages over $5,000 may be split into quarterly payments with a card on file."
+    : "";
+
+  /* ---------- discipline strip ---------- */
+  $("effdate").textContent =
+    `Rate card eff. ${RATE.effectiveDate} · ${P.short} ${money(P.list)} · word ${money(P.word)} · MM ${money(RATE.mmFirst)}/${money(RATE.mmAddl)} · logo ${money(RATE.logo)} · fee ${money(RATE.annualFee)}`;
+
+  const ruleOk = pkgTotal % 5 === 0 && (pkgTotal - ADV_PLAN) % X === 0;
+  // all-in % the way Salesforce shows it: plan, releases and photos at list
+  const disc = 1 - pkgTotal / (ADV_PLAN + X * (P.list + mmPerRelPAYG));
+  const chk = ok => ok ? '<span class="chk-ok">✓</span>' : '<span class="chk-bad">✗</span>';
+  $("discipline").innerHTML =
+    `<span><b>${P.short} ${X}-pack</b> ${money(pkgTotal)} · SFDC all-in ${(disc*100).toFixed(1)}% ${chk(disc<=0.40)} · ${money(ADV_PLAN)} rule ${chk(ruleOk)}</span>` +
+    `<span>Enter in SFDC: ${money(P.list - (P.packs[X] - ADV_PLAN) / X)} off each release` + (mmOn ? `, ${money(RATE.mmFirst - MM_PKG_PER_ASSET)} off ${mmCount > 1 ? `each first photo, ${money(RATE.mmAddl - MM_PKG_PER_ASSET)} off each extra` : `each photo`}` : ``) + `</span>` +
+    `<span>A a la carte: ${money(alcTotal)} · ${savings >= 0 ? `savings ${money(savings)}` :
+      `<span class="chk-bad">pack costs ${money(-savings)} more. ${logoOn || mmOn ? "Try a bigger pack" : "Add a logo or photos"}, or quote US1</span>`}</span>`;
+
+  // ---- stash live state for the email-copy builder ----
+  STATE = {
+    X, words, blocks, overagePerRel, mmOn, mmCount, logoOn,
+    one: P.one, many: P.many, list: P.list, wordBlock: P.word,
+    mmFirst: RATE.mmFirst, mmAddl: RATE.mmAddl, logo: RATE.logo, fee: RATE.annualFee,
+    mmPerRelPAYG, oneRelease, alcTotal, pkgTotal, savings, isC,
+    qpay: pkgTotal > QPAY_THRESHOLD,
+  };
+}
+
+let STATE = null;
+
+/* ============================================================
+   EMAIL BUILDER — renders an Outlook-safe inline-styled TABLE
+   of the chart as currently configured. Nested tables, no grid,
+   no flexbox, every style inline. Mirrors the screenshare view;
+   never includes working-view controls, discipline strip, or the
+   client-name footer.
+   ============================================================ */
+function buildEmailHTML() {
+  const s = STATE;
+  const money = n => "$" + n.toLocaleString("en-US");
+  // shared cell styles
+  const cellPad = "padding:16px 22px;vertical-align:top;";
+  const bdr = "1px solid #2C2C2A;";
+  const grey = "color:#5F5E5A;";
+  const ital = "font-style:italic;";
+
+  // ---- band 1: headers ----
+  const head =
+    `<tr>` +
+      `<td style="${cellPad}border-right:${bdr}border-bottom:${bdr}text-align:center;font-size:15px;color:#2C2C2A;">` +
+        `<b>Option A:</b> Pay as you go / a la carte</td>` +
+      `<td style="${cellPad}border-bottom:${bdr}text-align:center;font-size:15px;color:#2C2C2A;">` +
+        `<b>Option B:</b> Package / Bundle of Releases</td>` +
+    `</tr>`;
+
+  // ---- band 2: what you get ----
+  const whatA =
+    `<div style="font-size:15px;font-weight:bold;text-decoration:underline;color:#2C2C2A;">Standard Plan: ${money(s.fee)}</div>` +
+    `<div style="font-size:13px;${grey}margin-top:4px;">Access to use PR Newswire's services for 12 months</div>`;
+  const whatB =
+    `<div style="font-size:15px;font-weight:bold;text-decoration:underline;color:#2C2C2A;">Advanced Plan</div>` +
+    ["Logo 1 Year Unlimited Use","SEO Webinars","News Release Widget",
+     "Organization Profile on PRNewswire.com","PR Newswire Resource Page","Unlimited Words (no overage fees)"]
+      .map(t => `<div style="font-size:13px;color:#2C2C2A;">${t}</div>`).join("");
+  const bandWhat =
+    `<tr>` +
+      `<td style="${cellPad}border-right:${bdr}border-bottom:${bdr}text-align:center;">${whatA}</td>` +
+      `<td style="${cellPad}border-bottom:${bdr}text-align:center;">${whatB}</td>` +
+    `</tr>`;
+
+  // ---- band 3: the releases ----
+  let relA =
+    `<div style="font-size:15px;font-weight:bold;color:#2C2C2A;">${s.one} &mdash; ${money(s.list)}</div>` +
+    `<div style="font-size:12px;${grey}${ital}margin-top:2px;">first 400 words; ${money(s.wordBlock)} per additional 100 words</div>`;
+  if (s.blocks > 0) {
+    relA += `<div style="font-size:14px;font-weight:bold;color:#2C2C2A;margin-top:12px;">Word Overage &mdash; ${money(s.overagePerRel)}</div>` +
+            `<div style="font-size:12px;${grey}${ital}">${s.blocks} additional 100-word block${s.blocks>1?"s":""}</div>`;
+  }
+  if (s.mmOn) {
+    const mmPrice = s.mmCount === 1 ? money(s.mmFirst) : `${money(s.mmFirst)} first, ${money(s.mmAddl)} each additional`;
+    relA += `<div style="font-size:14px;font-weight:bold;color:#2C2C2A;margin-top:12px;">${s.mmCount} Multimedia Asset${s.mmCount>1?"s":""} (Photos or Videos)</div>` +
+            `<div style="font-size:12px;${grey}${ital}">${mmPrice}</div>`;
+  }
+  if (s.logoOn) {
+    relA += `<div style="font-size:14px;font-weight:bold;color:#2C2C2A;margin-top:12px;">Company Logo &mdash; ${money(s.logo)}</div>`;
+  }
+
+  let relB =
+    `<div style="font-size:15px;font-weight:bold;color:#2C2C2A;">${s.X} ${s.many}</div>` +
+    `<div style="font-size:12px;${grey}${ital}margin-top:2px;">unlimited words</div>`;
+  if (s.mmOn) {
+    const mmTotal = s.mmCount * s.X;
+    relB += `<div style="font-size:14px;font-weight:bold;color:#2C2C2A;margin-top:12px;">${mmTotal} Multimedia Asset${mmTotal>1?"s":""} (Photos or Videos)</div>`;
+  }
+  relB += `<div style="font-size:14px;font-weight:bold;color:#2C2C2A;margin-top:12px;">Includes 1 FREE Logo (savings of ${money(s.logo)})</div>`;
+
+  const bandRel =
+    `<tr>` +
+      `<td style="${cellPad}border-right:${bdr}border-bottom:${bdr}text-align:center;">${relA}</td>` +
+      `<td style="${cellPad}border-bottom:${bdr}text-align:center;">${relB}</td>` +
+    `</tr>`;
+
+  // ---- band 4: totals ----
+  const totA =
+    `<div style="font-size:18px;font-weight:bold;color:#2C2C2A;">Total for one release = ${money(s.oneRelease)}</div>` +
+    `<div style="font-size:13px;${grey}${ital}margin-top:4px;">${money(s.alcTotal)} for the same ${s.X} releases a la carte</div>`;
+  const totB =
+    `<div style="font-size:18px;font-weight:bold;color:#2C2C2A;">Total = ${money(s.pkgTotal)}</div>` +
+    (s.savings > 0 ? `<div style="font-size:14px;${grey}margin-top:6px;">You save ${money(s.savings)} vs a la carte</div>` : ``) +
+    `<div style="font-size:13px;${grey}${ital}margin-top:2px;">Plus unlimited words &mdash; no overage fees</div>`;
+  const bandTot =
+    `<tr>` +
+      `<td style="${cellPad}border-right:${bdr}text-align:center;">${totA}</td>` +
+      `<td style="${cellPad}text-align:center;">${totB}</td>` +
+    `</tr>`;
+
+  const qpay = s.qpay
+    ? `<div style="font-size:11px;${grey}${ital}text-align:center;margin-top:10px;">Packages over $5,000 may be split into quarterly payments with a card on file.</div>`
+    : ``;
+
+  return `<table cellpadding="0" cellspacing="0" border="0" ` +
+    `style="border-collapse:collapse;border:${bdr}width:100%;max-width:720px;` +
+    `font-family:Arial,Helvetica,sans-serif;table-layout:fixed;">` +
+    `<colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>` +
+    head + bandWhat + bandRel + bandTot +
+    `</table>` + qpay;
+}
+
+async function copyEmailHTML() {
+  const html = buildEmailHTML();
+  const btn = $("copy-btn");
+  try {
+    const plain = "Pricing chart (open in an HTML-capable email client).";
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([plain], { type: "text/plain" }),
+      })
+    ]);
+    flash(btn, "#3a7d44"); // green pulse = success
+  } catch (e) {
+    flash(btn, "#b0402f"); // red pulse = failed
+  }
+}
+
+function flash(el, color) {
+  const orig = el.style.background;
+  el.style.background = color;
+  setTimeout(() => { el.style.background = orig; }, 450);
+}
+
+["pack","words","mm","client"].forEach(id => {
+  $(id).addEventListener("input", render);
+  $(id).addEventListener("change", render);
+});
+$("mm-on").addEventListener("change", render);
+$("logo-on").addEventListener("change", render);
+$("copy-btn").addEventListener("click", copyEmailHTML);
+$("toggle").addEventListener("click", () => {
+  document.body.classList.toggle("client");
+  $("toggle").setAttribute("aria-label",
+    document.body.classList.contains("client") ? "Show working view" : "Show screenshare view");
+});
+render();
+</script>
+<script>
+/* ============================================================
+   MNR LITE TAB — self-contained. Reads the plan fee and the
+   quarterly threshold from the US1 script above; writes nothing
+   to it. To reprice, change ONLY MNRL and MNRL_LADDER.
+   ============================================================ */
+(() => {
+  const MNRL = {
+    base:        2700,   // one MNR Lite ($3,025 single total less $325 Standard Plan)
+    views:       5000,   // guaranteed page views per release
+    assets:      3,      // optional photos/videos per release (logo does not count)
+    list:        100,    // influencer list per release (MNR Lite rate)
+    social:      135,    // SocialBoost per release, pay as you go (free on every release in a pack)
+    exampleUrl:  "https://www.multivu.com/news",
+    note:        "Multichannel News Releases have up to a 48-hour turnaround.",
+  };
+  // DERIVED. Assumes the Advanced Plan cost is offset. Overwrite to reprice.
+  const MNRL_LADDER = { 3: 7505, 4: 10015, 5: 12500, 6: 15005, 10: 25005, 12: 30035 };
+
+  const num = n => n.toLocaleString("en-US");
+  const ADV = ["Logo 1 Year Unlimited Use", "SEO Webinars", "News Release Widget",
+               "Organization Profile on PRNewswire.com", "PR Newswire Resource Page"];
+  const QPAY_TEXT = "Packages over $5,000 may be split into quarterly payments with a card on file.";
+
+  /* One model feeds both the on-screen card and the copied email. */
+  function model() {
+    const X = parseInt($("m-pack").value, 10);
+    const listOn = $("m-list").checked, socialOn = $("m-social").checked;
+    const fee = RATE.annualFee;
+    const listPer = listOn ? MNRL.list : 0;                 // same rate in and out of a pack
+    const socialPer = socialOn ? MNRL.social : 0;           // Option A only; always free in a pack
+    const freeSocial = X * MNRL.social;
+    const alcValue = X * (MNRL.base + listPer + socialPer);
+    const packValue = X * (MNRL.base + listPer) + freeSocial;   // everything the pack delivers, at list
+    const one = MNRL.base + listPer + socialPer + fee;
+    const alc = alcValue + fee;
+    const pkg = MNRL_LADDER[X] + X * listPer;
+    const landing = t => `<a href="${MNRL.exampleUrl}" target="_blank" rel="noopener" style="color:#2C2C2A;">${t}</a>`;
+
+    const incA = [landing("Custom Branded Landing Page"), `${num(MNRL.views)} Guaranteed Page Views`,
+                  `Up to ${MNRL.assets} Photos or Videos (optional)`, "Logo Included"];
+    const incB = [landing(`${X} Custom Branded Landing Pages`), `${num(X * MNRL.views)} Guaranteed Page Views (${num(MNRL.views)} each)`,
+                  `Up to ${X * MNRL.assets} Photos or Videos (optional)`, "Logo Included on Every Release"];
+    if (listOn)   { incA.push(`Influencer List: ${money(MNRL.list)}`); incB.push(`${X} Influencer Lists`); }
+    if (socialOn) incA.push(`SocialBoost: ${money(MNRL.social)}`);
+    // with SocialBoost priced in Option A its value is already in "You save", so don't state it twice
+    const free = `Includes FREE SocialBoost on Every Release` + (socialOn ? `` : ` (savings of ${money(freeSocial)})`);
+
+    return { X, fee, free, incA, incB, one, alc, packValue, pkg, save: alc - pkg,
+             headA: `Multichannel News Release: ${money(MNRL.base)}`, headB: `${X} Multichannel News Releases`,
+             fine: "US1 National distribution, unlimited words",
+             anchor: `${money(alc)} for the same ${X} releases a la carte`,
+             qpay: pkg > QPAY_THRESHOLD };
+  }
+
+  function renderM() {
+    const m = model();
+    $("m-what-a").innerHTML =
+      `<div class="plan-name">Standard Plan: ${money(m.fee)}</div>` +
+      `<div class="what-sub">Access to use PR Newswire's services for 12 months</div>`;
+    $("m-what-b").innerHTML = `<div class="plan-name">Advanced Plan</div>` +
+      ADV.map(t => `<div class="what-sub">${t}</div>`).join("");
+    const rel = (head, inc) => `<div class="rel-head">${head}</div><div class="rel-fine">${m.fine}</div>` +
+      inc.map(t => `<div class="m-inc">${t}</div>`).join("");
+    $("m-rel-a").innerHTML = rel(m.headA, m.incA);
+    $("m-rel-b").innerHTML = rel(m.headB, m.incB) + `<div class="rel-benefit" style="margin-top:12px">${m.free}</div>`;
+    $("m-tot-a").innerHTML =
+      `<div class="tot-main">Total for one release = ${money(m.one)}</div><div class="tot-anchor">${m.anchor}</div>`;
+    $("m-tot-b").innerHTML =
+      `<div class="tot-main">Total = ${money(m.pkg)}</div>` +
+      (m.save > 0 ? `<div class="tot-save">You save ${money(m.save)} vs a la carte</div>` : ``);
+
+    const client = $("m-client").value.trim();
+    $("m-prepared").textContent = client ? `Prepared for ${client}` : "";
+    $("m-note").textContent = MNRL.note;
+    $("m-qpay").textContent = m.qpay ? QPAY_TEXT : "";
+
+    $("m-effdate").textContent = `MNR Lite ${money(MNRL.base)} · influencer list ${money(MNRL.list)} · SocialBoost ${money(MNRL.social)} · fee ${money(m.fee)}`;
+    const disc = 1 - m.pkg / m.packValue;
+    const ruleOk = m.pkg % 5 === 0 && (m.pkg - ADV_PLAN) % m.X === 0;
+    const chk = ok => ok ? '<span class="chk-ok">✓</span>' : '<span class="chk-bad">✗</span>';
+    $("m-discipline").innerHTML =
+      `<span><b>MNR Lite</b> ${money(m.pkg)} · ${(disc * 100).toFixed(1)}% off incl. SocialBoost ${chk(disc <= 0.40)} · ${money(ADV_PLAN)} rule ${chk(ruleOk)}</span>` +
+      `<span>A a la carte: ${money(m.alc)} · ${m.save > 0 ? `savings ${money(m.save)}` : `<span class="chk-bad">pack costs ${money(-m.save)} more</span>`}</span>` +
+      `<span class="chk-bad">Assumes Advanced Plan is offset · MNR prices are still 2026</span>`;
+  }
+
+  /* Outlook-safe: tables and inline styles only, same look as the US1 chart. */
+  function buildEmailM() {
+    const m = model();
+    const bdr = "1px solid #2C2C2A;", ink = "color:#2C2C2A;", grey = "color:#5F5E5A;", ital = "font-style:italic;";
+    const row = (a, b, last) => {
+      const base = `padding:16px 22px;vertical-align:top;text-align:center;${last ? "" : `border-bottom:${bdr}`}`;
+      return `<tr><td style="${base}border-right:${bdr}">${a}</td><td style="${base}">${b}</td></tr>`;
+    };
+    const div = (style, t) => `<div style="${style}">${t}</div>`;
+    const plan = t => div(`font-size:15px;font-weight:bold;text-decoration:underline;${ink}`, t);
+    const rel = (head, inc) => div(`font-size:15px;font-weight:bold;${ink}`, head) +
+      div(`font-size:12px;${grey}${ital}margin-top:2px;`, m.fine) +
+      inc.map(t => div(`font-size:14px;${ink}margin-top:7px;`, t)).join("");
+    const total = t => div(`font-size:18px;font-weight:bold;${ink}`, t);
+    const foot = t => div(`font-size:11px;${grey}${ital}text-align:center;margin-top:10px;max-width:720px;font-family:Arial,Helvetica,sans-serif;`, t);
+    return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:${bdr}width:100%;max-width:720px;` +
+      `font-family:Arial,Helvetica,sans-serif;table-layout:fixed;"><colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>` +
+      row(div(`font-size:15px;${ink}`, "<b>Option A:</b> Pay as you go / a la carte"),
+          div(`font-size:15px;${ink}`, "<b>Option B:</b> Package / Bundle of Releases")) +
+      row(plan(`Standard Plan: ${money(m.fee)}`) + div(`font-size:13px;${grey}margin-top:4px;`, "Access to use PR Newswire's services for 12 months"),
+          plan("Advanced Plan") + ADV.map(t => div(`font-size:13px;${ink}`, t)).join("")) +
+      row(rel(m.headA, m.incA), rel(m.headB, m.incB) + div(`font-size:14px;font-weight:bold;${ink}margin-top:12px;`, m.free)) +
+      row(total(`Total for one release = ${money(m.one)}`) + div(`font-size:13px;${grey}${ital}margin-top:4px;`, m.anchor),
+          total(`Total = ${money(m.pkg)}`) + (m.save > 0 ? div(`font-size:14px;${grey}margin-top:6px;`, `You save ${money(m.save)} vs a la carte`) : ""), true) +
+      `</table>` + foot(MNRL.note) + (m.qpay ? foot(QPAY_TEXT) : "");
+  }
+
+  async function copyChart(btn, html) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob(["Pricing chart (open in an HTML-capable email client)."], { type: "text/plain" }),
+      })]);
+      flash(btn, "#3a7d44");
+    } catch (e) { flash(btn, "#b0402f"); }
+  }
+
+  /* ---------- US1 vs MNR: one release against one release, no packs ---------- */
+  function modelS() {
+    const int = (id, dflt) => { const n = parseInt($(id).value, 10); return Number.isFinite(n) ? n : dflt; };
+    const words = Math.max(1, int("s-words", 400));
+    const typed = Math.max(0, int("s-photos", 0)), photos = Math.min(MNRL.assets, typed);
+    const logo = $("s-logo").checked ? RATE.logo : 0;
+    const price = Math.max(1, int("s-price", MNRL.base));
+    const blocks = wordBlocks(words), over = blocks * RATE.wordBlock, mm = paygMM(photos);
+    const us1 = RATE.annualFee + RATE.us1Base + over + mm + logo;
+    const mnr = RATE.annualFee + price;
+    const diff = mnr - us1;
+
+    // word count where the MNR becomes cheaper, holding photos and logo
+    const room = price - RATE.us1Base - mm - logo;
+    const flip = room < 0 ? 0 : 400 + Math.floor(room / RATE.wordBlock) * 100 + 1;
+
+    const pv = n => `${n} Photo${n > 1 ? "s" : ""} or Video${n > 1 ? "s" : ""}`;
+    const link = `<a href="${MNRL.exampleUrl}" target="_blank" rel="noopener" style="color:#2C2C2A;">Custom Branded Landing Page</a>`;
+    // each row: [A text, A fine print, B text, B fine print, bold?]; blank A cells stay blank
+    const rows = [
+      [`US1 National Release: ${money(RATE.us1Base)}`, "first 400 words", `Multichannel News Release: ${money(price)}`, "US1 National distribution included", true],
+      [blocks ? `Word Overage: ${money(over)}` : "", blocks ? `${blocks} additional 100-word block${blocks > 1 ? "s" : ""}` : "", "Unlimited Words Included", ""],
+      [photos ? `${pv(photos)}: ${money(mm)}` : "", photos > 1 ? `${money(RATE.mmFirst)} first, ${money(RATE.mmAddl)} each additional` : "",
+       photos ? `${pv(photos)} Included` : `Up to ${MNRL.assets} Photos or Videos Included`, ""],
+      [logo ? `Company Logo: ${money(logo)}` : "", logo ? "reusable for 12 months" : "", "Logo Included", ""],
+      ["", "", link, "", true],
+      ["", "", `${num(MNRL.views)} Guaranteed Page Views`, "", true],
+    ];
+    const adds = `a custom branded page and ${num(MNRL.views)} guaranteed views`;
+    const bottom = diff > 0 ? `${money(diff)} more adds ${adds}`
+                 : diff < 0 ? `You save ${money(-diff)} and add ${adds}`
+                 : `Same price, and it adds ${adds}`;
+    return { words, typed, photos, price, us1, mnr, diff, flip, rows, bottom };
+  }
+  const PLAN_SUB = "Access to use PR Newswire's services for 12 months";
+
+  function renderS() {
+    const m = modelS();
+    const plan = `<div class="cell"><div class="plan-name">Standard Plan: ${money(RATE.annualFee)}</div><div class="what-sub">${PLAN_SUB}</div></div>`;
+    $("s-what").innerHTML = plan + plan;
+    const cell = (t, fine, bold) => `<div class="cell">` + (t ? `<div class="s-item${bold ? " strong" : ""}">${t}</div>` : ``) +
+      (fine ? `<div class="rel-fine">${fine}</div>` : ``) + `</div>`;
+    $("s-rows").innerHTML = m.rows.map(([a, af, b, bf, bold]) => `<div class="grid s-row">${cell(a, af, bold)}${cell(b, bf, bold)}</div>`).join("");
+    $("s-tot").innerHTML = `<div class="cell"><div class="tot-main">Total = ${money(m.us1)}</div></div>` +
+      `<div class="cell"><div class="tot-main">Total = ${money(m.mnr)}</div><div class="tot-save">${m.bottom}</div></div>`;
+    const client = $("s-client").value.trim();
+    $("s-prepared").textContent = client ? `Prepared for ${client}` : "";
+    $("s-note").textContent = MNRL.note;
+    $("s-discipline").innerHTML =
+      `<span><b>US1</b> ${money(m.us1)} · <b>MNR Lite</b> ${money(m.mnr)} · ${m.diff > 0 ? `${money(m.diff)} more` : m.diff < 0 ? `${money(-m.diff)} cheaper` : "same price"}</span>` +
+      `<span>${m.flip ? `MNR is cheaper from ${num(m.flip)} words` : "MNR is cheaper at any length"} with these photos and logo</span>` +
+      (m.typed > MNRL.assets ? `<span class="chk-bad">MNR Lite takes up to ${MNRL.assets} photos. More needs a Basic MNR. Chart shows ${MNRL.assets}.</span>` : ``);
+  }
+
+  function buildEmailS() {
+    const m = modelS();
+    const bdr = "1px solid #2C2C2A;", ink = "color:#2C2C2A;", grey = "color:#5F5E5A;", ital = "font-style:italic;";
+    const div = (style, t) => `<div style="${style}">${t}</div>`;
+    const row = (a, b, pad, line) => {
+      const base = `padding:${pad};vertical-align:top;text-align:center;${line ? `border-bottom:${bdr}` : ""}`;
+      return `<tr><td style="${base}border-right:${bdr}">${a || "&nbsp;"}</td><td style="${base}">${b || "&nbsp;"}</td></tr>`;
+    };
+    const item = (t, fine, bold) => (t ? div(`font-size:14px;${bold ? "font-weight:bold;" : ""}${ink}`, t) : "") +
+      (fine ? div(`font-size:12px;${grey}${ital}margin-top:2px;`, fine) : "");
+    const plan = div(`font-size:15px;font-weight:bold;text-decoration:underline;${ink}`, `Standard Plan: ${money(RATE.annualFee)}`) +
+      div(`font-size:13px;${grey}margin-top:4px;`, PLAN_SUB);
+    const total = n => div(`font-size:18px;font-weight:bold;${ink}`, `Total = ${money(n)}`);
+    const last = m.rows.length - 1;
+    return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:${bdr}width:100%;max-width:720px;` +
+      `font-family:Arial,Helvetica,sans-serif;table-layout:fixed;"><colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>` +
+      row(div(`font-size:15px;${ink}`, "<b>Option A:</b> US1 National Release"), div(`font-size:15px;${ink}`, "<b>Option B:</b> Multichannel News Release"), "16px 22px", true) +
+      row(plan, plan, "16px 22px", true) +
+      m.rows.map(([a, af, b, bf, bold], i) => row(item(a, af, bold), item(b, bf, bold), `${i ? 5 : 16}px 22px ${i === last ? 16 : 5}px`, i === last)).join("") +
+      row(total(m.us1), total(m.mnr) + div(`font-size:14px;${grey}margin-top:6px;`, m.bottom), "16px 22px", false) +
+      `</table>` + div(`font-size:11px;${grey}${ital}text-align:center;margin-top:10px;max-width:720px;font-family:Arial,Helvetica,sans-serif;`, MNRL.note);
+  }
+
+  const TABS = { us1: "", reg: "", nym: "", state: "", single: "single", mnrl: "mnrl" };   // tab id suffix -> body class ("" = pack card)
+  function showTab(name) {
+    if (PRODUCTS[name]) { product = name; render(); }
+    Object.entries(TABS).forEach(([id, cls]) => {
+      if (cls) document.body.classList.toggle(cls, id === name);
+      $("tab-" + id).setAttribute("aria-selected", String(id === name));
+    });
+  }
+  Object.keys(TABS).forEach(id => $("tab-" + id).addEventListener("click", () => showTab(id)));
+  ["s-words", "s-photos", "s-price"].forEach(id => $(id).addEventListener("input", renderS));
+  $("s-logo").addEventListener("change", renderS);
+  ["m-pack", "m-list", "m-social"].forEach(id => $(id).addEventListener("change", renderM));
+  // client name carries across tabs
+  const CLIENT_IDS = ["client", "m-client", "s-client"];
+  CLIENT_IDS.forEach(id => $(id).addEventListener("input", () => {
+    CLIENT_IDS.forEach(o => { if (o !== id) $(o).value = $(id).value; });
+    render(); renderM(); renderS();
+  }));
+  $("m-copy-btn").addEventListener("click", () => copyChart($("m-copy-btn"), buildEmailM()));
+  $("s-copy-btn").addEventListener("click", () => copyChart($("s-copy-btn"), buildEmailS()));
+  renderM();
+  renderS();
+})();
+</script>
+</body>
+</html>
